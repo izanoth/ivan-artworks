@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { normalizeTokenMedia } from "./NftMediaCarousel";
-import { yoctoToNear } from "@/near-studio/controllers/nearController";
+import { yoctoToNear, getMediaUrl, copyToClipboard } from "@/near-studio/controllers/nearController";
 import CheckoutModal from "./CheckoutModal";
 import SessionModal from "./SessionModal";
 import nearController from "@/near-studio/controllers/nearController";
@@ -144,6 +144,8 @@ export default function NftDetailModal({ token, onClose, onPurchased }) {
 		setSelectedCheckout(null);
 		setMessage("");
 	};
+
+	const mediaUrl = getMediaUrl(currentToken?.metadataJson);
 
 	return (
 		<div className={styles.backdrop} role="presentation">
@@ -403,13 +405,35 @@ export default function NftDetailModal({ token, onClose, onPurchased }) {
 							<table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.84rem", color: "#e2e8f0" }}>
 								<tbody>
 									<tr>
-										<td style={{ padding: "9px 0", color: "#94a3b8", borderBottom: "1px solid rgba(255,255,255,0.06)" }}>ID Interno / Token</td>
+										<td style={{ padding: "9px 0", color: "#94a3b8", borderBottom: "1px solid rgba(255,255,255,0.06)" }}>Token</td>
 										<td style={{ padding: "9px 0", textAlign: "right", borderBottom: "1px solid rgba(255,255,255,0.06)", fontFamily: "monospace" }}>
-											#{currentToken.id} · {currentToken.tokenId}
+											#{currentToken.tokenId}
 										</td>
 									</tr>
 									<tr>
-										<td style={{ padding: "9px 0", color: "#94a3b8", borderBottom: "1px solid rgba(255,255,255,0.06)" }}>Proprietário (ownerId)</td>
+										<td style={{ padding: "9px 0", color: "#94a3b8", borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
+											Media
+										</td>
+										<td
+											onClick={() => copyToClipboard(mediaUrl)}
+											title={mediaUrl ? `Clique para copiar: ${mediaUrl}` : ""}
+											style={{
+												padding: "9px 0",
+												textAlign: "right",
+												borderBottom: "1px solid rgba(255,255,255,0.06)",
+												fontFamily: "monospace",
+												maxWidth: "220px",
+												whiteSpace: "nowrap",
+												overflow: "hidden",
+												textOverflow: "ellipsis",
+												cursor: mediaUrl ? "pointer" : "default",
+											}}
+										>
+											{mediaUrl}
+										</td>
+									</tr>
+									<tr>
+										<td style={{ padding: "9px 0", color: "#94a3b8", borderBottom: "1px solid rgba(255,255,255,0.06)" }}>Proprietário</td>
 										<td style={{ padding: "9px 0", textAlign: "right", borderBottom: "1px solid rgba(255,255,255,0.06)", fontFamily: "monospace", wordBreak: "break-all" }} title={currentToken.ownerId}>
 											{currentToken.ownerId || "—"}
 										</td>
@@ -421,7 +445,7 @@ export default function NftDetailModal({ token, onClose, onPurchased }) {
 										</td>
 									</tr>
 									<tr>
-										<td style={{ padding: "9px 0", color: "#94a3b8", borderBottom: "1px solid rgba(255,255,255,0.06)" }}>Cópias</td>
+										<td style={{ padding: "9px 0", color: "#94a3b8", borderBottom: "1px solid rgba(255,255,255,0.06)" }}>Exemplares</td>
 										<td style={{ padding: "9px 0", textAlign: "right", borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
 											{currentToken.copies ?? 1}
 										</td>
@@ -492,7 +516,7 @@ export default function NftDetailModal({ token, onClose, onPurchased }) {
 										<summary style={{ textAlign: 'left', cursor: "pointer", fontSize: "0.83rem", fontWeight: 600, color: "#7dd3fc" }}>
 											Metadados Brutos
 										</summary>
-										<pre style={{ textAlign: 'left', background: "rgba(2, 6, 23, 0.85)", borderRadius: "6px", fontSize: "0.75rem", color: "#cbd5e1", overflowX: "auto", whiteSpace: "pre-wrap", wordBreak: "break-word", padding: '24px'  }} className="whitespace-pre-wrap break-all font-mono text-sm">
+										<pre style={{ textAlign: 'left', background: "rgba(2, 6, 23, 0.85)", borderRadius: "6px", fontSize: "0.75rem", color: "#cbd5e1", overflowX: "auto", whiteSpace: "pre-wrap", wordBreak: "break-word", padding: '24px' }} className="whitespace-pre-wrap break-all font-mono text-sm">
 											{(() => {
 												try {
 													const parsed =
@@ -515,7 +539,7 @@ export default function NftDetailModal({ token, onClose, onPurchased }) {
 						{currentToken.status === "for_sale" ? (
 							<button
 								className={styles.primaryButton}
-								
+
 								type="button"
 								onClick={openCheckout}
 								style={{
@@ -528,7 +552,7 @@ export default function NftDetailModal({ token, onClose, onPurchased }) {
 									borderRadius: "10px",
 									fontWeight: 600,
 									fontSize: "0.95rem",
-									cursor: "pointer",									
+									cursor: "pointer",
 								}}
 							>
 								Comprar NFT · {displayPrice} Ⓝ

@@ -50,6 +50,20 @@ export async function purchase({ contractId, tokenId, marketplaceId, depositNear
     return { result, transactionHash: txHash };
 }
 
+
+export const getMediaUrl = (metadataJson) => {
+  try {
+    return JSON.parse(metadataJson)?.media || "";
+  } catch {
+    return "";
+  }
+};
+
+export const copyToClipboard = (text) => {
+  if (!text) return;
+  navigator.clipboard?.writeText(text);
+};
+
 export default { 
     yoctoToNear,
     nearToYocto,
