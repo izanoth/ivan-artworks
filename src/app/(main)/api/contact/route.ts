@@ -8,8 +8,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Nome, e-mail e mensagem são obrigatórios.' }, { status: 400 });
     }
 
-    const RESEND_API_KEY = process.env.RESEND_API_KEY;
-    const TO_EMAIL = 'ivanzanoth@gmail.com';
+    const RESEND_API_KEY = process.env.RESEND_API_KEY_2;
+    const TO_EMAIL = 'ivan.mecpre23@gmail.com';
 
     if (!RESEND_API_KEY) {
       console.error('RESEND_API_KEY is not defined');
