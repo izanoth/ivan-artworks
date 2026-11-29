@@ -15,7 +15,7 @@ export async function GET(
 ) {
 	try {
 		const resolvedParams = await params;
-		const tokenId = String(resolvedParams?.id?.[0] || "").trim();
+		const tokenId = Number(resolvedParams?.id?.[0] || "");
 
 		const url = new URL(req.url);
 		const network = String(url.searchParams.get("network") || "").trim();
