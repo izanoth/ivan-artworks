@@ -1,7 +1,7 @@
 'use client';
 
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import MarketplaceBody from "./marketplace/MarketplaceBody";
 import { clearLogs, exportLogs, getLogs } from "./services/logger";
 import { call, getContractId, getNetwork, methods, view } from "@/near-studio/services/near";
@@ -14,6 +14,14 @@ import {
 import { utils } from "near-api-js";
 import { yoctoToNear } from "@/near-studio/services/near";
 import SessionModal from "./components/SessionModal";
+import ExtraJsonBuilder from "./components/ExtraJsonBuilder";
+import {
+	sha256Base64,
+	isValidBase64,
+	validateHashes,
+	sanitizeAndValidateJson,
+	useAutoSha256Hash,
+} from "./controllers/nearController";
 import './styles.css';
 //import { e } from "near-api-js/lib/enums-BOxGXwY_";
 
@@ -116,6 +124,90 @@ export default function StudioApp() {
 		reference: "",
 		referenceHash: "",
 	});
+
+	// Rastreamento de refs para geração dinâmica e reativa de hashes (media_hash e reference_hash)
+	// Evita loops de efeitos, re-renderizações desnecessárias e sobrescrita de edições manuais ou valores do banco
+	const lastLoadedCollectionIdRef = useRef(collectionForm.id);
+	const lastMediaRef = useRef(collectionForm.media);
+	const lastReferenceRef = useRef(collectionForm.reference);
+
+	/* Atualização automática e otimizada de media_hash quando media é alterado
+	useEffect(() => {
+		// Se trocou de ID da coleção (ao clicar em 'Editar' ou 'Limpar'), sincroniza sem sobrescrever
+		if (lastLoadedCollectionIdRef.current !== collectionForm.id) {
+			lastLoadedCollectionIdRef.current = collectionForm.id;
+			lastMediaRef.current = collectionForm.media;
+			lastReferenceRef.current = collectionForm.reference;
+			return;
+		}
+
+		if (collectionForm.media !== lastMediaRef.current) {
+			lastMediaRef.current = collectionForm.media;
+			const trimmedMedia = (collectionForm.media || "").trim();
+			if (!trimmedMedia) {
+				setCollectionForm((prev) => (prev.mediaHash ? { ...prev, mediaHash: "" } : prev));
+				return;
+			}
+
+			let active = true;
+			sha256Base64(trimmedMedia).then((hash) => {
+				if (active && hash) {
+					setCollectionForm((prev) => ({ ...prev, mediaHash: hash }));
+				}
+			});
+			return () => {
+				active = false;
+			};
+		}
+	}, [collectionForm.id, collectionForm.media]);
+
+	// Atualização automática e otimizada de reference_hash quando reference é alterado
+	useEffect(() => {
+		if (lastLoadedCollectionIdRef.current !== collectionForm.id) {
+			return;
+		}
+
+		if (collectionForm.reference !== lastReferenceRef.current) {
+			lastReferenceRef.current = collectionForm.reference;
+			const trimmedRef = (collectionForm.reference || "").trim();
+			if (!trimmedRef) {
+				setCollectionForm((prev) => (prev.referenceHash ? { ...prev, referenceHash: "" } : prev));
+				return;
+			}
+
+			let active = true;
+			sha256Base64(trimmedRef).then((hash) => {
+				if (active && hash) {
+					setCollectionForm((prev) => ({ ...prev, referenceHash: hash }));
+				}
+			});
+			return () => {
+				active = false;
+			};
+		}
+	}, [collectionForm.id, collectionForm.reference]);*/
+
+
+	const handleMediaHashChange = useCallback((hash) => {
+		setCollectionForm((prev) => (prev.mediaHash === hash ? prev : { ...prev, mediaHash: hash }));
+	}, []);
+
+	const handleReferenceHashChange = useCallback((hash) => {
+		setCollectionForm((prev) => (prev.referenceHash === hash ? prev : { ...prev, referenceHash: hash }));
+	}, []);
+
+	useAutoSha256Hash({
+		recordId: collectionForm.id,
+		sourceValue: collectionForm.media,
+		onHashChange: handleMediaHashChange,
+	});
+
+	useAutoSha256Hash({
+		recordId: collectionForm.id,
+		sourceValue: collectionForm.reference,
+		onHashChange: handleReferenceHashChange,
+	});
+
 	const [selectedCollectionId, setSelectedCollectionId] = useState("");
 	const [message, setMessage] = useState("");
 	const [metadata, setMetadata] = useState(null);
@@ -152,7 +244,7 @@ export default function StudioApp() {
 		priceNear: "",
 		royalties: {},
 		visible: true,
-		status: "for_sale",
+		status: "listed",
 	});
 	const [nftListForm, setNftListForm] = useState({
 		token_id: "",
@@ -324,6 +416,27 @@ export default function StudioApp() {
 	const saveCollection = async (event) => {
 		event.preventDefault();
 		try {
+			// Validação de Hashes (media_hash e reference_hash) no frontend com lógica pura reutilizada
+			const hashValidation = validateHashes([
+				{ value: collectionForm.mediaHash, name: "Hash da Mídia (media_hash)" },
+				{ value: collectionForm.referenceHash, name: "Hash da Referência (reference_hash)" },
+			]);
+			if (!hashValidation.isValid) {
+				setMessage(`Erro de validação: ${hashValidation.errors.join(" ")}`);
+				return;
+			}
+
+			// Parse, sanitização (remoção de chaves vazias, prevenção de duplicatas) e validação de JSON no frontend
+			let sanitizedExtra = null;
+			if (collectionForm.extra && collectionForm.extra.trim()) {
+				const extraValidation = sanitizeAndValidateJson(collectionForm.extra);
+				if (!extraValidation.isValid) {
+					setMessage(`Erro no campo Extra: ${extraValidation.error}`);
+					return;
+				}
+				sanitizedExtra = extraValidation.sanitizedJson;
+			}
+
 			beginLoading();
 			const editing = Boolean(collectionForm.id);
 			const response = await fetch(editing ? `${API_URL}/api/collections/${collectionForm.id}` : `${API_URL}/api/collections`, {
@@ -337,7 +450,7 @@ export default function StudioApp() {
 					mediaHash: collectionForm.mediaHash.trim() || null,
 					copies: collectionForm.copies !== "" ? Number(collectionForm.copies) : null,
 					maxCopies: Number(collectionForm.maxCopies) || 1,
-					extra: collectionForm.extra.trim() || null,
+					extra: sanitizedExtra,
 					reference: collectionForm.reference.trim() || null,
 					referenceHash: collectionForm.referenceHash.trim() || null,
 					network: network,
@@ -494,23 +607,13 @@ export default function StudioApp() {
 						: tokenRecord.perpetual_royalties
 				) : royaltyMap;
 
-			const mintResult = await call("nft_mint", {
+			const mintResult = await call("nft_mint_batch_list", {
 				token_id: mint.token_id,
 				token_owner_id: owner,
 				token_metadata,
+				price_yocto: priceYocto,
 				perpetual_royalties,
-			}, "0.007", "300000000000000");
-
-			await call(
-				"nft_list",
-				{
-					token_id: mint.token_id,
-					price_yocto: priceYocto,
-					perpetual_royalties,
-				},
-				"0.000000000000000000000001",
-				"100000000000000",
-			);
+			}, "0.1", "300000000000000");
 
 			const mintTxHash = mintResult?.log?.transactionHash || mintResult?.result?.transaction?.hash || "";
 
@@ -534,8 +637,8 @@ export default function StudioApp() {
 							? Number(selectedCollectionId)
 							: null,
 					visible: true,
-					memo: tokenRecord.memo ? mint.memo : null,
-					status: "for_sale",
+					memo: tokenRecord ? tokenRecord.memo : null,
+					status: "listed",
 					illustrations: normalizedIllustrations,
 					ownerId: owner,
 					royalties: perpetual_royalties ? JSON.stringify(perpetual_royalties) : JSON.stringify({}),
@@ -651,7 +754,7 @@ export default function StudioApp() {
 						tokenId: nftListForm.token_id,
 						priceYocto,
 						visible: true,
-						status: "for_sale",
+						status: "listed",
 						ownerId: sessionInfo?.accountId || account,
 					}),
 				});
@@ -924,26 +1027,75 @@ export default function StudioApp() {
 										/>
 									</label>
 
-									<label style={{ display: "flex", flexDirection: "column", gap: "6px", width: "100%", fontSize: "0.88rem", fontWeight: 600, color: "#e2e8f0" }}>
-										Hash da Mídia (media_hash)
-										<input
-											placeholder="Base64 sha256"
-											value={collectionForm.mediaHash}
-											onChange={(e) => setCollectionForm({ ...collectionForm, mediaHash: e.target.value })}
-											style={{
-												width: "100%",
-												minWidth: 0,
-												padding: "10px 12px",
-												fontSize: "0.92rem",
-												backgroundColor: "rgba(2, 6, 23, 0.8)",
-												border: "1px solid rgba(148, 163, 184, 0.35)",
-												borderRadius: "8px",
-												color: "#f1f5f9",
-												outline: "none",
-												boxSizing: "border-box",
-											}}
-										/>
-									</label>
+									<div style={{ display: "flex", flexDirection: "column", gap: "6px", width: "100%" }}>
+										<div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+											<label htmlFor="mediaHashInput" style={{ fontSize: "0.88rem", fontWeight: 600, color: "#e2e8f0" }}>
+												Hash da Mídia (media_hash)
+											</label>
+											{collectionForm.mediaHash ? (
+												isValidBase64(collectionForm.mediaHash) ? (
+													<span style={{ fontSize: "0.76rem", color: "#34d399", fontWeight: 600 }}>✓ Base64 válido</span>
+												) : (
+													<span style={{ fontSize: "0.76rem", color: "#f87171", fontWeight: 600 }}>⚠ Base64 inválido</span>
+												)
+											) : (
+												<span style={{ fontSize: "0.76rem", color: "#64748b" }}>Auto (ao preencher mídia)</span>
+											)}
+										</div>
+										<div style={{ display: "flex", gap: "8px", width: "100%" }}>
+											<input
+												id="mediaHashInput"
+												placeholder="Base64 SHA-256 (automático ou edição manual)"
+												value={collectionForm.mediaHash}
+												onChange={(e) => setCollectionForm({ ...collectionForm, mediaHash: e.target.value })}
+												style={{
+													flex: "1 1 0%",
+													width: "auto",
+													minWidth: 0,
+													padding: "10px 12px",
+													fontSize: "0.9rem",
+													backgroundColor: "rgba(2, 6, 23, 0.7)",
+													border: "1px solid rgba(148, 163, 184, 0.35)",
+													borderRadius: "8px",
+													color: "#f1f5f9",
+													outline: "none",
+													boxSizing: "border-box",
+												}}
+											/>
+											{collectionForm.media && (
+												<button
+													type="button"
+													title="Recalcular SHA-256 da URL de mídia"
+													onClick={async () => {
+														const h = await sha256Base64(collectionForm.media);
+														if (h) setCollectionForm((prev) => ({ ...prev, mediaHash: h }));
+													}}
+													style={{
+														flex: "0 0 auto",
+														width: "auto",
+														minWidth: "fit-content",
+														whiteSpace: "nowrap",
+														background: "rgba(239, 68, 68, 0.14)",
+														border: "1px solid rgba(248, 113, 113, 0.45)",
+														color: "#fecaca",
+														borderRadius: "8px",
+														padding: "0 12px",
+														fontSize: "0.85rem",
+														fontWeight: 500,
+														cursor: "pointer",
+														display: "flex",
+														alignItems: "center",
+														justifyContent: "center",
+													}}
+												>
+													Recalcular
+												</button>
+											)}
+
+
+
+										</div>
+									</div>
 
 									<div style={{ display: "flex", gap: "12px", flexWrap: "wrap", width: "100%" }}>
 										<label style={{ display: "flex", flexDirection: "column", gap: "6px", flex: "1 1 140px", minWidth: 0, fontSize: "0.88rem", fontWeight: 600, color: "#e2e8f0" }}>
@@ -991,27 +1143,12 @@ export default function StudioApp() {
 										</label>
 									</div>
 
-									<label style={{ display: "flex", flexDirection: "column", gap: "6px", width: "100%", fontSize: "0.88rem", fontWeight: 600, color: "#e2e8f0" }}>
-										Extra (extra JSON)
-										<input
-											placeholder='{"attributes": []}'
-											value={collectionForm.extra}
-											onChange={(e) => setCollectionForm({ ...collectionForm, extra: e.target.value })}
-											style={{
-												width: "100%",
-												minWidth: 0,
-												padding: "10px 12px",
-												fontSize: "0.92rem",
-												fontFamily: "monospace",
-												backgroundColor: "rgba(2, 6, 23, 0.8)",
-												border: "1px solid rgba(148, 163, 184, 0.35)",
-												borderRadius: "8px",
-												color: "#f1f5f9",
-												outline: "none",
-												boxSizing: "border-box",
-											}}
-										/>
-									</label>
+									{/* Construtor Estruturado para Metadados Extras (extra JSON) */}
+									<ExtraJsonBuilder
+										value={collectionForm.extra}
+										onChange={(newExtraJson) => setCollectionForm((prev) => ({ ...prev, extra: newExtraJson }))}
+										disabled={loading}
+									/>
 
 									<label style={{ display: "flex", flexDirection: "column", gap: "6px", width: "100%", fontSize: "0.88rem", fontWeight: 600, color: "#e2e8f0" }}>
 										Referência (reference URL)
@@ -1034,26 +1171,72 @@ export default function StudioApp() {
 										/>
 									</label>
 
-									<label style={{ display: "flex", flexDirection: "column", gap: "6px", width: "100%", fontSize: "0.88rem", fontWeight: 600, color: "#e2e8f0" }}>
-										Hash da Referência (reference_hash)
-										<input
-											placeholder="Base64 sha256"
-											value={collectionForm.referenceHash}
-											onChange={(e) => setCollectionForm({ ...collectionForm, referenceHash: e.target.value })}
-											style={{
-												width: "100%",
-												minWidth: 0,
-												padding: "10px 12px",
-												fontSize: "0.92rem",
-												backgroundColor: "rgba(2, 6, 23, 0.8)",
-												border: "1px solid rgba(148, 163, 184, 0.35)",
-												borderRadius: "8px",
-												color: "#f1f5f9",
-												outline: "none",
-												boxSizing: "border-box",
-											}}
-										/>
-									</label>
+									<div style={{ display: "flex", flexDirection: "column", gap: "6px", width: "100%" }}>
+										<div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+											<label htmlFor="refHashInput" style={{ fontSize: "0.88rem", fontWeight: 600, color: "#e2e8f0" }}>
+												Hash da Referência (reference_hash)
+											</label>
+											{collectionForm.referenceHash ? (
+												isValidBase64(collectionForm.referenceHash) ? (
+													<span style={{ fontSize: "0.76rem", color: "#34d399", fontWeight: 600 }}>✓ Base64 válido</span>
+												) : (
+													<span style={{ fontSize: "0.76rem", color: "#f87171", fontWeight: 600 }}>⚠ Base64 inválido</span>
+												)
+											) : (
+												<span style={{ fontSize: "0.76rem", color: "#64748b" }}>Auto (ao preencher referência)</span>
+											)}
+										</div>
+										<div style={{ display: "flex", gap: "8px", width: "100%" }}>
+											<input
+												id="refHashInput"
+												placeholder="Base64 SHA-256 (automático ou edição manual)"
+												value={collectionForm.referenceHash}
+												onChange={(e) => setCollectionForm({ ...collectionForm, referenceHash: e.target.value })}
+												style={{
+													flex: "1 1 0%",
+													width: "auto",
+													minWidth: 0,
+													padding: "10px 12px",
+													fontSize: "0.9rem",
+													backgroundColor: "rgba(2, 6, 23, 0.7)",
+													border: "1px solid rgba(148, 163, 184, 0.35)",
+													borderRadius: "8px",
+													color: "#f1f5f9",
+													outline: "none",
+													boxSizing: "border-box",
+												}}
+											/>
+											{collectionForm.reference && (
+												<button
+													type="button"
+													title="Recalcular SHA-256 da URL de referência"
+													onClick={async () => {
+														const h = await sha256Base64(collectionForm.reference);
+														if (h) setCollectionForm((prev) => ({ ...prev, referenceHash: h }));
+													}}
+													style={{
+														flex: "0 0 auto",
+														width: "auto",
+														minWidth: "fit-content",
+														whiteSpace: "nowrap",
+														background: "rgba(239, 68, 68, 0.14)",
+														border: "1px solid rgba(248, 113, 113, 0.45)",
+														color: "#fecaca",
+														borderRadius: "8px",
+														padding: "0 12px",
+														fontSize: "0.85rem",
+														fontWeight: 500,
+														cursor: "pointer",
+														display: "flex",
+														alignItems: "center",
+														justifyContent: "center",
+													}}
+												>
+													Recalcular
+												</button>
+											)}
+										</div>
+									</div>
 
 									<div
 										style={{
