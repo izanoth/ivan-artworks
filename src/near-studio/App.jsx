@@ -22,12 +22,12 @@ import {
 	sanitizeAndValidateJson,
 	useAutoSha256Hash,
 } from "./controllers/nearController";
+import CollectionForm from "./forms/CollectionForm";
 import './styles.css';
-//import { e } from "near-api-js/lib/enums-BOxGXwY_";
 
 const CONTRACT_ID = getContractId() || "(não configurado)";
 const NETWORK = getNetwork();
-const API_URL = "";
+const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
 function Card({ title, children, style }) {
 	return (
@@ -96,6 +96,7 @@ function isActiveOwnedToken(token, ownerId) {
 	return !HISTORICAL_STATUS.has(status);
 }
 
+
 export default function StudioApp() {
 	const [account, setAccount] = useState(null);
 	const [sessionInfo, setSessionInfo] = useState(null);
@@ -130,65 +131,10 @@ export default function StudioApp() {
 	const lastLoadedCollectionIdRef = useRef(collectionForm.id);
 	const lastMediaRef = useRef(collectionForm.media);
 	const lastReferenceRef = useRef(collectionForm.reference);
-
-	/* Atualização automática e otimizada de media_hash quando media é alterado
-	useEffect(() => {
-		// Se trocou de ID da coleção (ao clicar em 'Editar' ou 'Limpar'), sincroniza sem sobrescrever
-		if (lastLoadedCollectionIdRef.current !== collectionForm.id) {
-			lastLoadedCollectionIdRef.current = collectionForm.id;
-			lastMediaRef.current = collectionForm.media;
-			lastReferenceRef.current = collectionForm.reference;
-			return;
-		}
-
-		if (collectionForm.media !== lastMediaRef.current) {
-			lastMediaRef.current = collectionForm.media;
-			const trimmedMedia = (collectionForm.media || "").trim();
-			if (!trimmedMedia) {
-				setCollectionForm((prev) => (prev.mediaHash ? { ...prev, mediaHash: "" } : prev));
-				return;
-			}
-
-			let active = true;
-			sha256Base64(trimmedMedia).then((hash) => {
-				if (active && hash) {
-					setCollectionForm((prev) => ({ ...prev, mediaHash: hash }));
-				}
-			});
-			return () => {
-				active = false;
-			};
-		}
-	}, [collectionForm.id, collectionForm.media]);
-
-	// Atualização automática e otimizada de reference_hash quando reference é alterado
-	useEffect(() => {
-		if (lastLoadedCollectionIdRef.current !== collectionForm.id) {
-			return;
-		}
-
-		if (collectionForm.reference !== lastReferenceRef.current) {
-			lastReferenceRef.current = collectionForm.reference;
-			const trimmedRef = (collectionForm.reference || "").trim();
-			if (!trimmedRef) {
-				setCollectionForm((prev) => (prev.referenceHash ? { ...prev, referenceHash: "" } : prev));
-				return;
-			}
-
-			let active = true;
-			sha256Base64(trimmedRef).then((hash) => {
-				if (active && hash) {
-					setCollectionForm((prev) => ({ ...prev, referenceHash: hash }));
-				}
-			});
-			return () => {
-				active = false;
-			};
-		}
-	}, [collectionForm.id, collectionForm.reference]);*/
+   
 
 
-	const handleMediaHashChange = useCallback((hash) => {
+	/*const handleMediaHashChange = useCallback((hash) => {
 		setCollectionForm((prev) => (prev.mediaHash === hash ? prev : { ...prev, mediaHash: hash }));
 	}, []);
 
@@ -206,7 +152,7 @@ export default function StudioApp() {
 		recordId: collectionForm.id,
 		sourceValue: collectionForm.reference,
 		onHashChange: handleReferenceHashChange,
-	});
+	});*/
 
 	const [selectedCollectionId, setSelectedCollectionId] = useState("");
 	const [message, setMessage] = useState("");
@@ -407,11 +353,15 @@ export default function StudioApp() {
 			beginLoading();
 			const response = await fetch(`${API_URL}/api/collections?network=${encodeURIComponent(sessionInfo?.network || NETWORK)}`, { cache: "no-store" });
 			const data = await response.json();
+			console.log('data: ', data);
 			if (!response.ok) throw new Error(data?.error || "Não foi possível carregar as coleções.");
 			setCollections(Array.isArray(data) ? data : []);
+			console.log('bol: ', Array.isArray(data));
+
 		} catch (error) { setMessage(error.message + ' (loadCollections) Here!'); }
 		finally { endLoading(); }
 	};
+						console.log('coll: ', collections);
 
 	const saveCollection = async (event) => {
 		event.preventDefault();
@@ -864,568 +814,15 @@ export default function StudioApp() {
 							</div>
 						</Card>
 
-						<Card
-							title="Coleções NFT (Padrão NEP-177)"
-							style={{
-								color: "#f8fafc",
-								backgroundColor: "#020617",
-								border: "1px solid rgba(125, 211, 252, 0.25)",
-								borderRadius: "14px",
-								width: "100%",
-								boxSizing: "border-box",
-							}}
-						>
-							<div
-								style={{
-									background: "rgba(15, 23, 42, 0.95)",
-									border: "1px solid rgba(125, 211, 252, 0.3)",
-									borderRadius: "12px",
-									padding: "20px",
-									marginBottom: "20px",
-									width: "100%",
-									boxSizing: "border-box",
-								}}
-							>
-								<div style={{ marginBottom: "16px" }}>
-									<span
-										style={{
-											display: "block",
-											fontWeight: 700,
-											fontSize: "0.95rem",
-											color: "#7dd3fc",
-											marginBottom: "4px",
-										}}
-									>
-										{collectionForm.id ? "Editar Coleção Existente" : "Nova Coleção NEP-177"}
-									</span>
-									<span style={{ display: "block", fontSize: "0.82rem", color: "#94a3b8" }}>
-										Preencha os metadados padrão da coleção na rede NEAR.
-									</span>
-								</div>
-
-								<form
-									onSubmit={saveCollection}
-									style={{
-										display: "flex",
-										flexDirection: "column",
-										gap: "14px",
-										width: "100%",
-									}}
-								>
-									<label
-										htmlFor="network"
-										style={{ display: "flex", flexDirection: "column", gap: "6px", width: "100%", fontSize: "0.88rem", fontWeight: 600, color: "#e2e8f0" }}
-									>
-										Rede NEAR
-										<select
-											id="network"
-											value={network}
-											onChange={(e) => setNetwork(e.target.value)}
-											style={{
-												width: "100%",
-												minWidth: 0,
-												padding: "10px 12px",
-												fontSize: "0.92rem",
-												backgroundColor: "rgba(2, 6, 23, 0.8)",
-												border: "1px solid rgba(148, 163, 184, 0.35)",
-												borderRadius: "8px",
-												color: "#f1f5f9",
-												outline: "none",
-												boxSizing: "border-box",
-											}}
-										>
-											<option value="testnet">Testnet</option>
-											<option value="mainnet">Mainnet</option>
-										</select>
-									</label>
-
-									<label style={{ display: "flex", flexDirection: "column", gap: "6px", width: "100%", fontSize: "0.88rem", fontWeight: 600, color: "#e2e8f0" }}>
-										Nome da coleção (único) *
-										<input
-											value={collectionForm.name}
-											onChange={(e) => setCollectionForm({ ...collectionForm, name: e.target.value })}
-											required
-											placeholder="Ex: minha-colecao-nft"
-											style={{
-												width: "100%",
-												minWidth: 0,
-												padding: "10px 12px",
-												fontSize: "0.92rem",
-												backgroundColor: "rgba(2, 6, 23, 0.8)",
-												border: "1px solid rgba(148, 163, 184, 0.35)",
-												borderRadius: "8px",
-												color: "#f1f5f9",
-												outline: "none",
-												boxSizing: "border-box",
-											}}
-										/>
-									</label>
-
-									<label style={{ display: "flex", flexDirection: "column", gap: "6px", width: "100%", fontSize: "0.88rem", fontWeight: 600, color: "#e2e8f0" }}>
-										Título padrão (title)
-										<input
-											placeholder="Ex. Arch Nemesis: Mail Carrier"
-											value={collectionForm.title}
-											onChange={(e) => setCollectionForm({ ...collectionForm, title: e.target.value })}
-											style={{
-												width: "100%",
-												minWidth: 0,
-												padding: "10px 12px",
-												fontSize: "0.92rem",
-												backgroundColor: "rgba(2, 6, 23, 0.8)",
-												border: "1px solid rgba(148, 163, 184, 0.35)",
-												borderRadius: "8px",
-												color: "#f1f5f9",
-												outline: "none",
-												boxSizing: "border-box",
-											}}
-										/>
-									</label>
-
-									<label style={{ display: "flex", flexDirection: "column", gap: "6px", width: "100%", fontSize: "0.88rem", fontWeight: 600, color: "#e2e8f0" }}>
-										Descrição (description)
-										<textarea
-											value={collectionForm.description}
-											onChange={(e) => setCollectionForm({ ...collectionForm, description: e.target.value })}
-											rows={2}
-											placeholder="Descreva os detalhes da coleção..."
-											style={{
-												width: "100%",
-												minWidth: 0,
-												padding: "10px 12px",
-												fontSize: "0.92rem",
-												backgroundColor: "rgba(2, 6, 23, 0.8)",
-												border: "1px solid rgba(148, 163, 184, 0.35)",
-												borderRadius: "8px",
-												color: "#f1f5f9",
-												outline: "none",
-												resize: "vertical",
-												fontFamily: "inherit",
-												boxSizing: "border-box",
-											}}
-										/>
-									</label>
-
-									<label style={{ display: "flex", flexDirection: "column", gap: "6px", width: "100%", fontSize: "0.88rem", fontWeight: 600, color: "#e2e8f0" }}>
-										Mídia (media URL)
-										<input
-											placeholder="https://..."
-											value={collectionForm.media}
-											onChange={(e) => setCollectionForm({ ...collectionForm, media: e.target.value })}
-											style={{
-												width: "100%",
-												minWidth: 0,
-												padding: "10px 12px",
-												fontSize: "0.92rem",
-												backgroundColor: "rgba(2, 6, 23, 0.8)",
-												border: "1px solid rgba(148, 163, 184, 0.35)",
-												borderRadius: "8px",
-												color: "#f1f5f9",
-												outline: "none",
-												boxSizing: "border-box",
-											}}
-										/>
-									</label>
-
-									<div style={{ display: "flex", flexDirection: "column", gap: "6px", width: "100%" }}>
-										<div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-											<label htmlFor="mediaHashInput" style={{ fontSize: "0.88rem", fontWeight: 600, color: "#e2e8f0" }}>
-												Hash da Mídia (media_hash)
-											</label>
-											{collectionForm.mediaHash ? (
-												isValidBase64(collectionForm.mediaHash) ? (
-													<span style={{ fontSize: "0.76rem", color: "#34d399", fontWeight: 600 }}>✓ Base64 válido</span>
-												) : (
-													<span style={{ fontSize: "0.76rem", color: "#f87171", fontWeight: 600 }}>⚠ Base64 inválido</span>
-												)
-											) : (
-												<span style={{ fontSize: "0.76rem", color: "#64748b" }}>Auto (ao preencher mídia)</span>
-											)}
-										</div>
-										<div style={{ display: "flex", gap: "8px", width: "100%" }}>
-											<input
-												id="mediaHashInput"
-												placeholder="Base64 SHA-256 (automático ou edição manual)"
-												value={collectionForm.mediaHash}
-												onChange={(e) => setCollectionForm({ ...collectionForm, mediaHash: e.target.value })}
-												style={{
-													flex: "1 1 0%",
-													width: "auto",
-													minWidth: 0,
-													padding: "10px 12px",
-													fontSize: "0.9rem",
-													backgroundColor: "rgba(2, 6, 23, 0.7)",
-													border: "1px solid rgba(148, 163, 184, 0.35)",
-													borderRadius: "8px",
-													color: "#f1f5f9",
-													outline: "none",
-													boxSizing: "border-box",
-												}}
-											/>
-											{collectionForm.media && (
-												<button
-													type="button"
-													title="Recalcular SHA-256 da URL de mídia"
-													onClick={async () => {
-														const h = await sha256Base64(collectionForm.media);
-														if (h) setCollectionForm((prev) => ({ ...prev, mediaHash: h }));
-													}}
-													style={{
-														flex: "0 0 auto",
-														width: "auto",
-														minWidth: "fit-content",
-														whiteSpace: "nowrap",
-														background: "rgba(239, 68, 68, 0.14)",
-														border: "1px solid rgba(248, 113, 113, 0.45)",
-														color: "#fecaca",
-														borderRadius: "8px",
-														padding: "0 12px",
-														fontSize: "0.85rem",
-														fontWeight: 500,
-														cursor: "pointer",
-														display: "flex",
-														alignItems: "center",
-														justifyContent: "center",
-													}}
-												>
-													Recalcular
-												</button>
-											)}
-
-
-
-										</div>
-									</div>
-
-									<div style={{ display: "flex", gap: "12px", flexWrap: "wrap", width: "100%" }}>
-										<label style={{ display: "flex", flexDirection: "column", gap: "6px", flex: "1 1 140px", minWidth: 0, fontSize: "0.88rem", fontWeight: 600, color: "#e2e8f0" }}>
-											Cópias padrão (copies)
-											<input
-												type="number"
-												placeholder="1"
-												value={collectionForm.copies}
-												onChange={(e) => setCollectionForm({ ...collectionForm, copies: e.target.value })}
-												style={{
-													width: "100%",
-													minWidth: 0,
-													padding: "10px 12px",
-													fontSize: "0.92rem",
-													backgroundColor: "rgba(2, 6, 23, 0.8)",
-													border: "1px solid rgba(148, 163, 184, 0.35)",
-													borderRadius: "8px",
-													color: "#f1f5f9",
-													outline: "none",
-													boxSizing: "border-box",
-												}}
-											/>
-										</label>
-
-										<label style={{ display: "flex", flexDirection: "column", gap: "6px", flex: "1 1 140px", minWidth: 0, fontSize: "0.88rem", fontWeight: 600, color: "#e2e8f0" }}>
-											Máx. de cópias (maxCopies) *
-											<input
-												type="number"
-												value={collectionForm.maxCopies}
-												onChange={(e) => setCollectionForm({ ...collectionForm, maxCopies: Number(e.target.value) })}
-												required
-												style={{
-													width: "100%",
-													minWidth: 0,
-													padding: "10px 12px",
-													fontSize: "0.92rem",
-													backgroundColor: "rgba(2, 6, 23, 0.8)",
-													border: "1px solid rgba(148, 163, 184, 0.35)",
-													borderRadius: "8px",
-													color: "#f1f5f9",
-													outline: "none",
-													boxSizing: "border-box",
-												}}
-											/>
-										</label>
-									</div>
-
-									{/* Construtor Estruturado para Metadados Extras (extra JSON) */}
-									<ExtraJsonBuilder
-										value={collectionForm.extra}
-										onChange={(newExtraJson) => setCollectionForm((prev) => ({ ...prev, extra: newExtraJson }))}
-										disabled={loading}
-									/>
-
-									<label style={{ display: "flex", flexDirection: "column", gap: "6px", width: "100%", fontSize: "0.88rem", fontWeight: 600, color: "#e2e8f0" }}>
-										Referência (reference URL)
-										<input
-											placeholder="https://..."
-											value={collectionForm.reference}
-											onChange={(e) => setCollectionForm({ ...collectionForm, reference: e.target.value })}
-											style={{
-												width: "100%",
-												minWidth: 0,
-												padding: "10px 12px",
-												fontSize: "0.92rem",
-												backgroundColor: "rgba(2, 6, 23, 0.8)",
-												border: "1px solid rgba(148, 163, 184, 0.35)",
-												borderRadius: "8px",
-												color: "#f1f5f9",
-												outline: "none",
-												boxSizing: "border-box",
-											}}
-										/>
-									</label>
-
-									<div style={{ display: "flex", flexDirection: "column", gap: "6px", width: "100%" }}>
-										<div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-											<label htmlFor="refHashInput" style={{ fontSize: "0.88rem", fontWeight: 600, color: "#e2e8f0" }}>
-												Hash da Referência (reference_hash)
-											</label>
-											{collectionForm.referenceHash ? (
-												isValidBase64(collectionForm.referenceHash) ? (
-													<span style={{ fontSize: "0.76rem", color: "#34d399", fontWeight: 600 }}>✓ Base64 válido</span>
-												) : (
-													<span style={{ fontSize: "0.76rem", color: "#f87171", fontWeight: 600 }}>⚠ Base64 inválido</span>
-												)
-											) : (
-												<span style={{ fontSize: "0.76rem", color: "#64748b" }}>Auto (ao preencher referência)</span>
-											)}
-										</div>
-										<div style={{ display: "flex", gap: "8px", width: "100%" }}>
-											<input
-												id="refHashInput"
-												placeholder="Base64 SHA-256 (automático ou edição manual)"
-												value={collectionForm.referenceHash}
-												onChange={(e) => setCollectionForm({ ...collectionForm, referenceHash: e.target.value })}
-												style={{
-													flex: "1 1 0%",
-													width: "auto",
-													minWidth: 0,
-													padding: "10px 12px",
-													fontSize: "0.9rem",
-													backgroundColor: "rgba(2, 6, 23, 0.7)",
-													border: "1px solid rgba(148, 163, 184, 0.35)",
-													borderRadius: "8px",
-													color: "#f1f5f9",
-													outline: "none",
-													boxSizing: "border-box",
-												}}
-											/>
-											{collectionForm.reference && (
-												<button
-													type="button"
-													title="Recalcular SHA-256 da URL de referência"
-													onClick={async () => {
-														const h = await sha256Base64(collectionForm.reference);
-														if (h) setCollectionForm((prev) => ({ ...prev, referenceHash: h }));
-													}}
-													style={{
-														flex: "0 0 auto",
-														width: "auto",
-														minWidth: "fit-content",
-														whiteSpace: "nowrap",
-														background: "rgba(239, 68, 68, 0.14)",
-														border: "1px solid rgba(248, 113, 113, 0.45)",
-														color: "#fecaca",
-														borderRadius: "8px",
-														padding: "0 12px",
-														fontSize: "0.85rem",
-														fontWeight: 500,
-														cursor: "pointer",
-														display: "flex",
-														alignItems: "center",
-														justifyContent: "center",
-													}}
-												>
-													Recalcular
-												</button>
-											)}
-										</div>
-									</div>
-
-									<div
-										style={{
-											display: "flex",
-											gap: "10px",
-											flexWrap: "wrap",
-											marginTop: "6px",
-											width: "100%",
-										}}
-									>
-										<button
-											type="submit"
-											disabled={loading}
-											style={{
-												flex: "1 1 160px",
-												background: "#0369a1",
-												border: "1px solid #0284c7",
-												color: "#f8fafc",
-												borderRadius: "8px",
-												padding: "11px 16px",
-												fontSize: "0.9rem",
-												fontWeight: 600,
-												cursor: loading ? "not-allowed" : "pointer",
-												opacity: loading ? 0.65 : 1,
-											}}
-										>
-											{loading ? "Salvando..." : collectionForm.id ? "Salvar alterações" : "Criar coleção"}
-										</button>
-
-										<button
-											type="button"
-											disabled={loading}
-											onClick={() =>
-												setCollectionForm({
-													id: null,
-													name: "",
-													title: "",
-													description: "",
-													media: "",
-													mediaHash: "",
-													copies: "",
-													maxCopies: "",
-													extra: "",
-													reference: "",
-													referenceHash: "",
-												})
-											}
-											style={{
-												flex: "0 1 auto",
-												background: "rgba(15, 23, 42, 0.9)",
-												border: "1px solid rgba(125, 211, 252, 0.35)",
-												color: "#e2e8f0",
-												borderRadius: "8px",
-												padding: "11px 16px",
-												fontSize: "0.9rem",
-												fontWeight: 500,
-												cursor: loading ? "not-allowed" : "pointer",
-												opacity: loading ? 0.65 : 1,
-											}}
-										>
-											Limpar
-										</button>
-
-										<button
-											type="button"
-											disabled={loading}
-											onClick={loadCollections}
-											style={{
-												flex: "0 1 auto",
-												background: "rgba(15, 23, 42, 0.9)",
-												border: "1px solid rgba(125, 211, 252, 0.35)",
-												color: "#7dd3fc",
-												borderRadius: "8px",
-												padding: "11px 16px",
-												fontSize: "0.9rem",
-												fontWeight: 500,
-												cursor: loading ? "not-allowed" : "pointer",
-												opacity: loading ? 0.65 : 1,
-											}}
-										>
-											Atualizar
-										</button>
-									</div>
-								</form>
-							</div>
-
-							{collections.length === 0 ? (
-								<div
-									style={{
-										padding: "20px",
-										textAlign: "center",
-										background: "rgba(15, 23, 42, 0.6)",
-										border: "1px dashed rgba(148, 163, 184, 0.3)",
-										borderRadius: "10px",
-										color: "#94a3b8",
-										fontSize: "0.9rem",
-									}}
-								>
-									Nenhuma coleção cadastrada.
-								</div>
-							) : (
-								<div style={{ display: "flex", flexDirection: "column", gap: "12px", width: "100%" }}>
-									{collections.map((collection) => (
-										<article
-											key={collection.id}
-											style={{
-												display: "flex",
-												justifyContent: "space-between",
-												alignItems: "center",
-												gap: "12px",
-												flexWrap: "wrap",
-												background: "rgba(15, 23, 42, 0.85)",
-												border: "1px solid rgba(125, 211, 252, 0.25)",
-												borderRadius: "10px",
-												padding: "14px 16px",
-												width: "100%",
-												boxSizing: "border-box",
-											}}
-										>
-											<div style={{ flex: "1 1 200px", minWidth: 0 }}>
-												<h3 style={{ margin: "0 0 4px 0", fontSize: "1rem", fontWeight: 700, color: "#f8fafc", wordBreak: "break-word" }}>
-													{collection.name}
-												</h3>
-												<p style={{ margin: "0 0 6px 0", fontSize: "0.86rem", color: "#cbd5e1", wordBreak: "break-word" }}>
-													{collection.description || collection.title || "Sem descrição"}
-												</p>
-												<small style={{ display: "block", fontSize: "0.78rem", color: "#7dd3fc" }}>
-													ID: {collection.id} · Máx Cópias: {collection.maxCopies}
-												</small>
-											</div>
-
-											<div style={{ display: "flex", gap: "8px", flex: "0 0 auto", alignItems: "center" }}>
-												<button
-													type="button"
-													disabled={loading}
-													onClick={() =>
-														setCollectionForm({
-															id: collection.id,
-															name: collection.name || "",
-															title: collection.title || "",
-															description: collection.description || "",
-															media: collection.media || "",
-															mediaHash: collection.mediaHash || "",
-															copies: collection.copies ?? "",
-															maxCopies: collection.maxCopies || 1,
-															extra: collection.extra || "",
-															reference: collection.reference || "",
-															referenceHash: collection.referenceHash || "",
-														})
-													}
-													style={{
-														background: "rgba(3, 105, 161, 0.25)",
-														border: "1px solid rgba(125, 211, 252, 0.45)",
-														color: "#e0f2fe",
-														borderRadius: "8px",
-														padding: "8px 14px",
-														fontSize: "0.85rem",
-														fontWeight: 500,
-														cursor: loading ? "not-allowed" : "pointer",
-														whiteSpace: "nowrap",
-													}}
-												>
-													Editar
-												</button>
-
-												<button
-													type="button"
-													disabled={loading}
-													onClick={() => deleteCollection(collection.id)}
-													style={{
-														background: "rgba(239, 68, 68, 0.14)",
-														border: "1px solid rgba(248, 113, 113, 0.45)",
-														color: "#fecaca",
-														borderRadius: "8px",
-														padding: "8px 14px",
-														fontSize: "0.85rem",
-														fontWeight: 500,
-														cursor: loading ? "not-allowed" : "pointer",
-														whiteSpace: "nowrap",
-													}}
-												>
-													Excluir
-												</button>
-											</div>
-										</article>
-									))}
-								</div>
-							)}
-						</Card>
+						<CollectionForm
+							collectionForm={collectionForm}
+							collections={collections}
+							saveCollection={saveCollection}
+							deleteCollection={deleteCollection}
+							setCollectionForm={setCollectionForm}
+							setCollections={setCollections}
+							loading={loading}
+						/>
 
 						<Card title="Mint" style={{ color: "white", backgroundColor: "#000" }}>
 							<form onSubmit={mintToken}>
