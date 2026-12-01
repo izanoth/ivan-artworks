@@ -14,15 +14,12 @@ import {
 import { utils } from "near-api-js";
 import { yoctoToNear } from "@/near-studio/services/near";
 import SessionModal from "./components/SessionModal";
-import ExtraJsonBuilder from "./components/ExtraJsonBuilder";
 import {
-	sha256Base64,
-	isValidBase64,
 	validateHashes,
 	sanitizeAndValidateJson,
-	useAutoSha256Hash,
 } from "./controllers/nearController";
 import CollectionForm from "./forms/CollectionForm";
+import NftApproveForm from "./forms/NftApproveForm";
 import './styles.css';
 
 const CONTRACT_ID = getContractId() || "(não configurado)";
@@ -1193,6 +1190,8 @@ export default function StudioApp() {
 								<button type="submit" disabled={loading} style={{ marginTop: "16px", width: "100%", borderRadius: "8px", background: "linear-gradient(135deg, #38bdf8, #2563eb)", color: "#f8fafc", border: "none", padding: "12px 16px", fontWeight: 700 }}>{loading ? "Realizando mint..." : "Mint NFT"}</button>
 							</form>
 						</Card>
+
+						<NftApproveForm />
 
 						<Card title="Contrato" style={{ color: "white", backgroundColor: "#000" }}>
 							<button onClick={refreshMetadata} disabled={loading}>nft_metadata</button>
