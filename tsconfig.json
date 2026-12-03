@@ -64,6 +64,9 @@
       ],
       "@/near-service": [
         "./src/near-studio/services/near.js"
+      ],
+      "@near-studio-forms": [
+        "./src/near-studio/forms/*"
       ]
     }
   },
