@@ -22,7 +22,7 @@ export async function middleware(req: NextRequest) {
   const publicPages = ['/music', '/prog', '/marketplace', '/blog', '/guestbook', '/whoami', '/contact'];
   const matchedPage = publicPages.find((page) => pathname === page || pathname.startsWith(page + '/'));
 
-  if (matchedPage) {
+  /*if (matchedPage) {
     try {
       const statusUrl = new URL('/api/public/pages-status', req.url);
       const res = await fetch(statusUrl.toString());
@@ -34,6 +34,60 @@ export async function middleware(req: NextRequest) {
       }
     } catch (e) {
       console.error("Middleware check failed:", e);
+    }
+  }*/
+
+  if (matchedPage) {
+    try {
+      const statusUrl = new URL(
+        '/api/public/pages-status',
+        req.url
+      );
+
+      console.log('[Middleware Request]', {
+        url: req.url,
+        origin: req.nextUrl.origin,
+        hostname: req.nextUrl.hostname,
+        pathname: req.nextUrl.pathname,
+        statusUrl: statusUrl.toString(),
+      });
+
+      const res = await fetch(statusUrl.toString(), {
+        headers: {
+          Accept: 'application/json',
+        },
+        cache: 'no-store',
+      });
+
+      const contentType = res.headers.get('content-type') ?? '';
+      const body = await res.text();
+
+      console.log('[Middleware Response]', {
+        status: res.status,
+        url: res.url,
+        redirected: res.redirected,
+        contentType,
+        body: body.slice(0, 500),
+      });
+
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+
+      if (!contentType.includes('application/json')) {
+        throw new Error(`Expected JSON, received ${contentType}`);
+      }
+
+      const { inactiveSlugs } = JSON.parse(body);
+
+      if (
+        Array.isArray(inactiveSlugs) &&
+        inactiveSlugs.includes(matchedPage)
+      ) {
+        return NextResponse.redirect(new URL('/', req.url));
+      }
+    } catch (e) {
+      console.error('Middleware check failed:', e);
     }
   }
 
