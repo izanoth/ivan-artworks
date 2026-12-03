@@ -210,11 +210,11 @@ export async function call(
 }
 
 export function getNetwork() {
-	return NETWORK;
+	return process.env.NEXT_PUBLIC_NEAR_NETWORK || "testnet";
 }
 
 export function getContractId() {
-	return CONTRACT_ID;
+	return process.env.NEXT_PUBLIC_NFT_CONTRACT_ID;
 }
 
 export function yoctoToNear(yocto) {
