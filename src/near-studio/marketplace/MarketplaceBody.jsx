@@ -169,7 +169,7 @@ export default function MarketplaceBody() {
 			});
 
 			setMessage(
-				"Transação enviada. Verifique o resultado on-chain antes de considerar a compra concluída.",
+				"Transação efetuada com sucesso. Verifique o resultado on-chain antes de considerar a compra concluída.",
 			);
 		} catch (error) {
 			setMessage(error.message || "A transação falhou.");

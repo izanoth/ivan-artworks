@@ -14,10 +14,10 @@ export async function GET(req: Request) {
 
 		if (ownerId) {
 			where.ownerId = ownerId;
-			where.status = "for_sale";
+			where.status = "listed";
 		} else {
 			where.visible = true;
-			where.status = "for_sale";
+			where.status = "listed";
 		}
 
 		const tokens = await prisma.nftToken.findMany({
@@ -102,7 +102,7 @@ export async function POST(req: Request) {
 						: [],
 				ownerId: ownerId || null,
 				royalties: royalties || null,
-				status: status || "for_sale",
+				status: status || "listed",
 				copies: copies || null,
 				mintTxHash: mintTxHash || null,
 				buyTxHash: buyTxHash || null,

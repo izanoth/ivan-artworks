@@ -7,7 +7,7 @@ import CheckoutModal from "./CheckoutModal";
 import SessionModal from "./SessionModal";
 import nearController from "@/near-studio/controllers/nearController";
 import styles from "./CheckoutModal.module.css";
-import detailStyles from "./nft/NftDetail.module.css";
+import detailStyles from "./NftDetail.module.css";
 
 const NFT_CONTRACT_ID = process.env.NEXT_PUBLIC_NFT_CONTRACT_ID || "nft.testnet";
 const BUY_GAS = "300000000000000";
@@ -276,7 +276,7 @@ export default function NftDetailModal({ token, onClose, onPurchased }) {
 								{currentToken.holders?.length > 0 && (
 									<div style={{ marginBottom: currentToken.royalties ? "12px" : 0 }}>
 										<span style={{ display: "block", color: "#7dd3fc", fontWeight: 600, marginBottom: "6px" }}>
-											Detentores / Holders ({currentToken.holders.length})
+											Holders
 										</span>
 										<div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
 											{currentToken.holders.map((holder, idx) => (
@@ -284,7 +284,7 @@ export default function NftDetailModal({ token, onClose, onPurchased }) {
 													key={idx}
 													style={{
 														background: "rgba(2, 6, 23, 0.8)",
-														border: "1px solid rgba(148, 163, 184, 0.3)",
+														//border: "1px solid rgba(148, 163, 184, 0.3)",
 														padding: "3px 8px",
 														borderRadius: "6px",
 														color: "#e2e8f0",
@@ -488,8 +488,8 @@ export default function NftDetailModal({ token, onClose, onPurchased }) {
 									<tr>
 										<td style={{ padding: "9px 0", color: "#94a3b8" }}>Status</td>
 										<td style={{ padding: "9px 0", textAlign: "right" }}>
-											<span style={{ color: currentToken.status === "for_sale" ? "#4ade80" : "#f87171", fontWeight: 600 }}>
-												{currentToken.status === "for_sale" ? "Disponível para Venda" : currentToken.status || "Indisponível"}
+											<span style={{ color: currentToken.status === "listed" ? "#4ade80" : "#f87171", fontWeight: 600 }}>
+												{currentToken.status === "listed" ? "Disponível para Venda" : currentToken.status || "Indisponível"}
 											</span>
 										</td>
 									</tr>
@@ -536,7 +536,7 @@ export default function NftDetailModal({ token, onClose, onPurchased }) {
 						)}
 
 						{/* Botão de Compra / Aviso de Indisponibilidade */}
-						{currentToken.status === "for_sale" ? (
+						{currentToken.status === "listed" ? (
 							<button
 								className={styles.primaryButton}
 
